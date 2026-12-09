@@ -1,0 +1,33 @@
+version: '1'
+
+services:
+  thingsboard:
+    image: thingsboard/tb-postgres:latest
+    container_name: thingsboard
+    restart: always
+    ports:
+      - 9090:9090
+      - 1883:1883
+      - 8083:8083
+      - 9080:8080
+      - 8443:443
+    environment:
+      TB_QUEUE_TYPE: in-memory
+      TB_TRANSPORT_MQTT_ENABLED: "true"
+      TB_TRANSPORT_MQTT_WS_ENABLED: "true"
+      TB_TRANSPORT_MQTT_WS_PORT: 8083
+    volumes:
+      - /docker/tb-data:/data
+      - /docker/tb-logs:/var/log/thingsboard
+    networks:
+      - reverse-proxy
+    healthcheck:
+      test: ["CMD-SHELL", "grep ':2382' /proc/net/tcp6 && grep ':075B' /proc/net/tcp6"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+networks:
+  reverse-proxy:
+    external: true
