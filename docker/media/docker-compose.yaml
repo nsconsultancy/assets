@@ -25,25 +25,25 @@ services:
       - reverse-proxy
       - media
 
-  # jellyseerr:
-  #   image: seerr/seerr:latest
-  #   container_name: jellyseerr
-  #   environment:
-  #     - TZ=Asia/Kolkata
-  #   volumes:
-  #     - /docker/jellyseerr:/app/config
-  #   ports:
-  #     - 5055:5055
-  #   restart: unless-stopped
-  #   healthcheck:
-  #     test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:5055/api/v1/status || exit 1"]
-  #     interval: 30s
-  #     timeout: 10s
-  #     retries: 3
-  #     start_period: 30s
-  #   networks:
-  #     - reverse-proxy
-  #     - media
+  seerr:
+    image: seerr/seerr:latest
+    container_name: jellyseerr
+    environment:
+      - TZ=Asia/Kolkata
+    volumes:
+      - /docker/jellyseerr:/app/config
+    ports:
+      - 5055:5055
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:5055/api/v1/status || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - reverse-proxy
+      - media
 
   # seekarr:
   #   image: tumeden/seekarr:latest
