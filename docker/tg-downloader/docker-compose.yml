@@ -1,0 +1,85 @@
+services:
+  telegram-downloader:
+    # Prebuilt multi-arch image; `pull_policy: always` makes
+    # `docker compose up -d` pick up each new release. To build from source
+    # instead, replace these two lines with `build: .`.
+    image: ghcr.io/botnick/telegram-media-downloader:latest
+    pull_policy: always
+    container_name: telegram-downloader
+    restart: unless-stopped
+    stop_grace_period: 60s
+    ports:
+      # Container always listens on 3000; change the host side in .env.
+      - "${TGDL_PORT:-3000}:3000"
+    volumes:
+      - /docker/tg-downloader_data:/app/data
+      # Split-disk setup: mount the media disk and set TGDL_DOWNLOADS_DIR.
+      - /mnt/nas/Media/downloads:/downloads
+    environment:
+      - TZ=${TZ:-UTC+05:30}
+      - TGDL_DOWNLOADS_DIR=${TGDL_DOWNLOADS_DIR:-/downloads/tg}
+      # User and group that own the files; empty keeps 1000:1000.
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      # Trust one reverse-proxy hop (Caddy / Traefik / nginx). Set
+      # TRUST_PROXY= (empty) in .env when the dashboard is exposed directly,
+      # so a client cannot pick its own address with X-Forwarded-For. Login
+      # attempts are also capped for all clients together, so a forged
+      # address cannot get around the password limit.
+      - TRUST_PROXY=${TRUST_PROXY:-1}
+      - TGDL_SECURE_COOKIES=${TGDL_SECURE_COOKIES:-0}
+      # One-click "Install update" via the watchtower service below. The app
+      # generates the token in ./data/watchtower/; .env can override it.
+      - WATCHTOWER_URL=${WATCHTOWER_URL:-http://watchtower:8080}
+      - WATCHTOWER_HTTP_API_TOKEN=${WATCHTOWER_HTTP_API_TOKEN:-}
+      # Optional NSFW sidecar (tgdl-nsfw service below). Empty = not used.
+      - TGDL_NSFW_SIDECAR_URL=${TGDL_NSFW_SIDECAR_URL:-}
+      - TGDL_NSFW_API_TOKEN=${TGDL_NSFW_API_TOKEN:-}
+      # Small hosts (see .env.example). Empty keeps the built-in defaults.
+      - GOMEMLIMIT=${GOMEMLIMIT:-}
+      - TGDL_DOWNLOAD_THREADS=${TGDL_DOWNLOAD_THREADS:-}
+      - FASTSTART_CONCURRENCY=${FASTSTART_CONCURRENCY:-}
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+      # The autoheal service restarts the container if it stops answering.
+      - "autoheal=true"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: ${TGDL_MEM_LIMIT:-2g}
+        reservations:
+          memory: 256m
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+        compress: "true"
+
+  autoheal:
+    image: willfarrell/autoheal:latest
+    container_name: telegram-downloader-autoheal
+    restart: unless-stopped
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+    # Needs only the docker socket, no network.
+    network_mode: none
+    environment:
+      - AUTOHEAL_CONTAINER_LABEL=autoheal
+      - AUTOHEAL_INTERVAL=30
+      - AUTOHEAL_START_PERIOD=60
+      - AUTOHEAL_DEFAULT_STOP_TIMEOUT=60
+      - TZ=${TZ:-UTC+05:30}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "1m"
+        max-file: "3"
